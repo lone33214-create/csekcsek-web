@@ -228,6 +228,70 @@ form button:hover {
         </p>
     </details>
 </footer>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/l10n/hu.js"></script>
+<script>
+(function () {
+  const URL_ = 'https://script.google.com/macros/s/AKfycbw97UGXyxEy_WYkvIDTflXFiJT8GipgbnQeN_qLq4bjTc14peTD_u_H-oWfDnlVDplMyw/exec';
+  const dateInput = document.querySelector('input[type="date"]');
+  if (!dateInput) return;
+  const form = dateInput.closest('form');
+  const select = form.querySelector('select');
+  const note = form.querySelector('textarea');
+  const texts = form.querySelectorAll('input:not([type="date"]):not([type="hidden"]):not([type="submit"])');
+  dateInput.required = true;
 
+  const picker = flatpickr(dateInput, {
+    locale: 'hu',
+    dateFormat: 'Y-m-d',
+    minDate: 'today',
+    disableMobile: true,
+    allowInput: false
+  });
+
+  function load() {
+    return fetch(URL_).then(r => r.json()).then(d => {
+      picker.set('disable', d.blocked);
+      return d.blocked;
+    });
+  }
+  load().catch(() => {});
+
+  let sending = false;
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (sending) return;
+    if (!dateInput.value) { alert('Kérlek, válassz dátumot!'); return; }
+    sending = true;
+    fetch(URL_, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: texts[0].value,
+        phone: texts[1].value,
+        address: texts[2].value,
+        service: select.options[select.selectedIndex].text,
+        date: dateInput.value,
+        note: note ? note.value : ''
+      })
+    })
+      .then(r => r.json())
+      .then(res => {
+        if (!res.ok) {
+          sending = false;
+          alert('Ez a nap sajnos már foglalt, válassz másikat!');
+          picker.clear();
+          load();
+          return;
+        }
+        HTMLFormElement.prototype.submit.call(form);
+      })
+      .catch(() => {
+        HTMLFormElement.prototype.submit.call(form);
+      });
+  }, true);
+})();
+</script>
 </body>
 </html>
