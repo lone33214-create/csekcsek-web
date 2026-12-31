@@ -242,35 +242,65 @@ form button:hover {
   const texts = form.querySelectorAll('input:not([type="date"]):not([type="hidden"]):not([type="submit"])');
   dateInput.required = true;
 
-  let blocked = [];
-  let bedDays = [];
+  const slotSel = document.createElement('select');
+  slotSel.name = 'idoszak';
+  slotSel.className = select.className;
+  slotSel.setAttribute('style', select.getAttribute('style') || '');
+  select.insertAdjacentElement('afterend', slotSel);
 
-  const picker = flatpickr(dateInput, {
-    locale: 'hu',
-    dateFormat: 'Y-m-d',
-    minDate: 'today',
-    disableMobile: true,
-    allowInput: false
-  });
+  let days = {};
 
   function isLong() {
     const t = select.options[select.selectedIndex].text.toLowerCase();
     return t.indexOf('belső prémium') >= 0 || t.indexOf('kárpit') >= 0;
   }
 
+  function addOpt(v, t) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = t;
+    slotSel.appendChild(o);
+  }
+
+  function updateSlots() {
+    const prev = slotSel.value;
+    slotSel.innerHTML = '';
+    if (isLong()) {
+      addOpt('nap', 'Egész nap');
+    } else {
+      const f = days[dateInput.value] || { de: false, du: false };
+      if (!f.de) addOpt('de', 'Délelőtt');
+      if (!f.du) addOpt('du', 'Délután');
+      if (prev) slotSel.value = prev;
+    }
+  }
+
+  const picker = flatpickr(dateInput, {
+    locale: 'hu',
+    dateFormat: 'Y-m-d',
+    minDate: 'today',
+    disableMobile: true,
+    allowInput: false,
+    onChange: updateSlots
+  });
+
   function apply() {
-    const off = isLong() ? blocked.concat(bedDays) : blocked;
+    const long = isLong();
+    const off = Object.keys(days).filter(function (k) {
+      return long ? (days[k].de || days[k].du) : (days[k].de && days[k].du);
+    });
     picker.set('disable', off);
     if (dateInput.value && off.indexOf(dateInput.value) >= 0) picker.clear();
+    updateSlots();
   }
 
   function load() {
     return fetch(URL_).then(r => r.json()).then(d => {
-      blocked = d.blocked || [];
-      bedDays = d.bed || [];
+      days = d.days || {};
       apply();
     });
   }
+  updateSlots();
   load().catch(() => {});
   select.addEventListener('change', apply);
 
@@ -280,6 +310,7 @@ form button:hover {
     e.stopImmediatePropagation();
     if (sending) return;
     if (!dateInput.value) { alert('Kérlek, válassz dátumot!'); return; }
+    if (!slotSel.value) { alert('Erre a napra nincs szabad időszak, válassz másik napot!'); return; }
     sending = true;
     fetch(URL_, {
       method: 'POST',
@@ -289,6 +320,7 @@ form button:hover {
         address: texts[2].value,
         service: select.options[select.selectedIndex].text,
         date: dateInput.value,
+        slot: slotSel.value,
         note: note ? note.value : ''
       })
     })
@@ -296,11 +328,12 @@ form button:hover {
       .then(res => {
         if (!res.ok) {
           sending = false;
-          alert('Erre a napra ez a szolgáltatás sajnos már nem foglalható, válassz másikat!');
+          alert('Ez az időszak sajnos már foglalt, válassz másikat!');
           picker.clear();
           load();
           return;
         }
+        if (note) note.value = (note.value + '\nIdőszak: ' + slotSel.options[slotSel.selectedIndex].text).trim();
         HTMLFormElement.prototype.submit.call(form);
       })
       .catch(() => {
