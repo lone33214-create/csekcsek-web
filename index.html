@@ -268,12 +268,19 @@ form button:hover {
     slotSel.innerHTML = '';
     if (isLong()) {
       addOpt('nap', 'Egész nap');
-    } else {
-      const f = days[dateInput.value] || { de: false, du: false };
-      if (!f.de) addOpt('de', 'Délelőtt');
-      if (!f.du) addOpt('du', 'Délután');
-      if (prev) slotSel.value = prev;
-    }
+   } else {
+  const f = days[dateInput.value] || { de: false, du: false };
+  const now = new Date();
+  const today = now.getFullYear() + '-' +
+    String(now.getMonth() + 1).padStart(2, '0') + '-' +
+    String(now.getDate()).padStart(2, '0');
+  const h = now.getHours();
+  const isToday = dateInput.value === today;
+
+  if (!f.de && !(isToday && h >= 8)) addOpt('de', 'Délelőtt');
+  if (!f.du && !(isToday && h >= 13)) addOpt('du', 'Délután');
+  if (prev) slotSel.value = prev;
+}
   }
 
   const picker = flatpickr(dateInput, {
