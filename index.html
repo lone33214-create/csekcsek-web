@@ -242,6 +242,9 @@ form button:hover {
   const texts = form.querySelectorAll('input:not([type="date"]):not([type="hidden"]):not([type="submit"])');
   dateInput.required = true;
 
+  let blocked = [];
+  let bedDays = [];
+
   const picker = flatpickr(dateInput, {
     locale: 'hu',
     dateFormat: 'Y-m-d',
@@ -250,13 +253,26 @@ form button:hover {
     allowInput: false
   });
 
+  function isLong() {
+    const t = select.options[select.selectedIndex].text.toLowerCase();
+    return t.indexOf('belső prémium') >= 0 || t.indexOf('kárpit') >= 0;
+  }
+
+  function apply() {
+    const off = isLong() ? blocked.concat(bedDays) : blocked;
+    picker.set('disable', off);
+    if (dateInput.value && off.indexOf(dateInput.value) >= 0) picker.clear();
+  }
+
   function load() {
     return fetch(URL_).then(r => r.json()).then(d => {
-      picker.set('disable', d.blocked);
-      return d.blocked;
+      blocked = d.blocked || [];
+      bedDays = d.bed || [];
+      apply();
     });
   }
   load().catch(() => {});
+  select.addEventListener('change', apply);
 
   let sending = false;
   form.addEventListener('submit', function (e) {
@@ -280,7 +296,7 @@ form button:hover {
       .then(res => {
         if (!res.ok) {
           sending = false;
-          alert('Ez a nap sajnos már foglalt, válassz másikat!');
+          alert('Erre a napra ez a szolgáltatás sajnos már nem foglalható, válassz másikat!');
           picker.clear();
           load();
           return;
